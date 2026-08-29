@@ -89,6 +89,31 @@ class TestPhoneIntelTool:
         # persisted
         assert phone_db.get_lookup(db_path, "+6281347241993", "hudson") is not None
 
+    async def test_one_source_failure_does_not_break_others(self, db_path: str):
+        tool = PhoneIntelTool(db_path=db_path)
+        with patch.object(tool, "_fetch_getcontact", new_callable=AsyncMock) as gc_mock:
+            gc_mock.return_value = {"profile": {"name": "Fikri"}, "tags": []}
+            with patch.object(tool, "_fetch_web", new_callable=AsyncMock) as web_mock:
+                web_mock.side_effect = RuntimeError("web down")  # one source fails
+                with patch.object(tool, "_fetch_carrier", new_callable=AsyncMock) as car_mock:
+                    car_mock.return_value = None
+                    with patch.object(tool, "_fetch_truecaller", new_callable=AsyncMock) as tc_mock:
+                        tc_mock.return_value = None
+                        with patch.object(tool, "_fetch_whatsapp", new_callable=AsyncMock) as wa_mock:
+                            wa_mock.return_value = {"phone": "+6281347241993", "presence": True, "profile": {}}
+                            result = await tool.search("+6281347241993")
+        # web failed but getcontact + whatsapp still produced findings
+        assert result.status == "ok"
+        titles = {f.title for f in result.findings}
+        assert "GetContact profile" in titles
+        assert "WhatsApp OSINT" in titles
+
+    async def test_non_phone_partial_note(self, db_path: str):
+        tool = PhoneIntelTool(db_path=db_path)
+        result = await tool.search("not-a-phone")
+        assert result.status == "partial"
+        assert "not a valid phone number" in (result.metadata.get("note") or "")
+
     async def test_non_phone_partial(self, db_path: str):
         tool = PhoneIntelTool(db_path=db_path)
         result = await tool.search("not-a-phone")
