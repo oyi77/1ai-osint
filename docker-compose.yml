@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   # Main OSINT scanner — leak finder + balance checker
   scanner:
@@ -63,11 +65,13 @@ services:
     environment:
       POSTGRES_DB: osint
       POSTGRES_USER: osint
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-osint}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     volumes:
       - pg-data:/var/lib/postgresql/data
     networks:
       - osint-net
+    secrets:
+      - db_password
 
   # Identity resolver — on-demand identity resolution
   resolver:
@@ -97,3 +101,7 @@ volumes:
 networks:
   osint-net:
     driver: bridge
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt

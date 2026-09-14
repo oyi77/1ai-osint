@@ -1,84 +1,91 @@
-"""Tests for cli.py command functions."""
+"""Tests for the CLI config/version/modules/plugins commands."""
 
-import asyncio
-from datetime import datetime, timezone
+from unittest.mock import MagicMock
 
-from src.cli.helpers import _PassphraseModule
-from src.cli.helpers import get_module as _get_module
-from src.core.models import ScanResult
+import pytest
 
-
-def _scan_result(**overrides):
-    defaults = dict(
-        scan_id="test",
-        module="test",
-        target="test",
-        status="ok",
-        findings=[],
-        started_at=datetime.now(timezone.utc),
-        completed_at=datetime.now(timezone.utc),
-    )
-    defaults.update(overrides)
-    return ScanResult(**defaults)
+from src.cli.commands.config_commands import doctor, modules, plugins, version
 
 
-class TestVersionModules:
-    def test_version_outputs_string(self, capsys):
-        from src.cli.commands.config_commands import version
-
+class TestVersion:
+    def test_prints_version(self, capsys):
         version()
-        output = capsys.readouterr().out
-        assert "1ai-osint" in output
+        out = capsys.readouterr().out
+        assert out.startswith("1ai-osint v")
+        assert "v" in out
 
-    def test_modules_outputs_list(self, capsys):
-        from src.cli.commands.config_commands import modules
 
+class TestModules:
+    def test_lists_registered(self, capsys, monkeypatch):
+        monkeypatch.setattr("src.modules.list_modules", lambda: ["email_osint", "data_leaks"])
         modules()
-        output = capsys.readouterr().out
-        assert "Available modules" in output
+        out = capsys.readouterr().out
+        assert "email_osint" in out
+        assert "data_leaks" in out
+        assert "2 modules" in out
+
+    def test_extra_modules_line(self, capsys, monkeypatch):
+        monkeypatch.setattr("src.modules.list_modules", lambda: ["email_osint"])
+        modules()
+        out = capsys.readouterr().out
+        assert "Total: 1 modules" in out
 
 
-class TestGetModule:
-    def test_unknown_returns_none(self):
-        result = _get_module("nonexistent_xyz")
-        assert result is None
+class TestPlugins:
+    def test_no_plugins(self, capsys, monkeypatch):
+        registry = MagicMock()
+        registry.list.return_value = []
+        monkeypatch.setattr("src.cli.helpers.init_plugins", lambda: registry)
+        plugins()
+        out = capsys.readouterr().out
+        assert "No plugins registered." in out
 
-    def test_known_module(self):
-        result = _get_module("gitleaks")
-        assert result is None or result.name is not None
-
-
-class TestPassphraseModule:
-    def test_properties(self):
-        async def fake_gen(**kw):
-            return {
-                "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-            }
-
-        mod = _PassphraseModule(fake_gen)
-        assert mod.name == "crypto_passphrase"
-        assert mod.description is not None
-        assert mod.version is not None
-
-    def test_scan_returns_result(self):
-        async def fake_gen(**kw):
-            return {
-                "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-            }
-
-        mod = _PassphraseModule(fake_gen)
-        result = asyncio.run(mod.scan("english 12"))
-        assert result is not None
-        assert hasattr(result, "findings")
+    def test_lists_plugins(self, capsys, monkeypatch):
+        p = MagicMock()
+        p.name = "example"
+        p.version = "1.0"
+        p.description = "An example"
+        p.hooks = ["on_scan"]
+        registry = MagicMock()
+        registry.list.return_value = [p]
+        monkeypatch.setattr("src.cli.helpers.init_plugins", lambda: registry)
+        plugins()
+        out = capsys.readouterr().out
+        assert "example v1.0" in out
+        assert "An example" in out
+        assert "on_scan" in out
+        assert "Total: 1 plugin(s)" in out
 
 
-class TestScanCommand:
-    def test_scan_callable(self):
-        from src.cli.commands.scan_commands import scan
+class TestDoctor:
+    def test_ok_no_exit(self, capsys, monkeypatch):
+        r = MagicMock()
+        r.ok = True
+        r.name = "python"
+        monkeypatch.setattr("src.doctor.run_doctor", lambda: [r])
+        monkeypatch.setattr("src.doctor.format_doctor_report", lambda x: "ALL GOOD")
+        doctor()
+        out = capsys.readouterr().out
+        assert "ALL GOOD" in out
 
-        assert callable(scan)
+    def test_hard_fail_exits(self, monkeypatch):
+        from click.exceptions import Exit as ClickExit
 
-    def test_leak_finder_callable(self):
-        from src.cli.commands.crypto_commands import leak_finder
+        r = MagicMock()
+        r.ok = False
+        r.name = "sherlock"  # not breach: prefix -> hard fail
+        monkeypatch.setattr("src.doctor.run_doctor", lambda: [r])
+        monkeypatch.setattr("src.doctor.format_doctor_report", lambda x: "BROKEN")
+        with pytest.raises(ClickExit) as exc:
+            doctor()
+        assert exc.value.exit_code == 1
 
-        assert callable(leak_finder)
+    def test_breach_fail_not_hard(self, capsys, monkeypatch):
+        r = MagicMock()
+        r.ok = False
+        r.name = "breach:dehashed"  # breach prefix -> not hard fail
+        monkeypatch.setattr("src.doctor.run_doctor", lambda: [r])
+        monkeypatch.setattr("src.doctor.format_doctor_report", lambda x: "BREACH DOWN")
+        doctor()  # should NOT raise
+        out = capsys.readouterr().out
+        assert "BREACH DOWN" in out

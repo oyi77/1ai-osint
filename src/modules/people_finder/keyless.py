@@ -107,6 +107,8 @@ class KeylessSocialProvider:
                     if resp.status_code == 404:
                         self._cache.set(cache_key, {"found": False}, ttl=_CACHE_TTL)
 
-        if not reached_network:
+        # Only report a hard error when nothing was found AND no probe reached
+        # the network (cached results must not be discarded as an error).
+        if not found and not reached_network:
             return {"error": "; ".join(errors) or "all keyless probes failed"}
         return found

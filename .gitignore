@@ -35,10 +35,13 @@ htmlcov/
 # Environment & secrets
 .env
 *.db
+# Docker secrets
+secrets/
 
 # Build artifacts
 *.egg-info/
 dist/
+
 build/
 site/
 
