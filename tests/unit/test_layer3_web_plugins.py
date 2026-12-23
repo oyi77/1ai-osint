@@ -81,9 +81,8 @@ class TestPluginRegistryEntryPoints:
     """The 1ai_osint.plugins entry-point group resolves (roadmap 5.1 [~])."""
 
     def test_entry_point_group_declared(self) -> None:
-        from pathlib import Path
-
         import tomllib
+        from pathlib import Path
 
         root = Path(__file__).resolve().parents[2]
         pyproject = tomllib.loads((root / "pyproject.toml").read_text())

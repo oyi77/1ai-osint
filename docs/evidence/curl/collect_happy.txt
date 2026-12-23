@@ -1,0 +1,3 @@
+$ 1ai collect CASE-EVID --focus PR-01 --file /path/to/evidence.txt --module sherlock --outcome found
+rc: 0
+

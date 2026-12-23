@@ -45,6 +45,13 @@ MODULE_INPUTS: dict[str, set[IdentifierType]] = {
         IdentifierType.DOMAIN,
         IdentifierType.NAME,
     },
+    "leakosint": {
+        IdentifierType.EMAIL,
+        IdentifierType.USERNAME,
+        IdentifierType.PHONE,
+        IdentifierType.DOMAIN,
+        IdentifierType.NAME,
+    },
     # Keyless RE sources (0-API mode; reverse-engineered / public endpoints)
     "hackertarget": {IdentifierType.DOMAIN, IdentifierType.IP},
     "dns_records": {IdentifierType.DOMAIN},

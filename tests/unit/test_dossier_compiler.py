@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock
 
+from src.modules.deep_scan._dossier_models import PhoneDossierIntel
+from src.modules.deep_scan.analysis import _decode_nik
 from src.modules.deep_scan.dossier_compiler import DossierCompiler
 from src.modules.free_intel.github_intel import GitHubProfile
 from src.modules.free_intel.google_dork_intel import DorkResult
@@ -207,3 +209,137 @@ def test_export_dossier_html():
     assert "Jakarta, Indonesia" in html
     assert "Tokopedia" in html
     assert "dossier-" in html
+
+
+# ---------------------------------------------------------------------------
+# Deep analysis tests (TT-19407008 style)
+# ---------------------------------------------------------------------------
+
+
+def test_nik_decode_male():
+    a = _decode_nik("7102121304020001")
+    assert a.date_of_birth == "2002-04-13"
+    assert a.gender_inferred == "male"
+    assert a.valid_length is True
+
+
+def test_nik_decode_female_plus40():
+    # month 04 female -> raw month 44
+    a = _decode_nik("7102121344020001")
+    assert a.date_of_birth == "2002-04-13"
+    assert a.gender_inferred == "female"
+
+
+def test_nik_decode_invalid_date():
+    a = _decode_nik("7102123102020001")  # Feb 31
+    assert a.date_of_birth == ""
+
+
+def test_nik_decode_wrong_length():
+    a = _decode_nik("710212130402")
+    assert a.valid_length is False
+    assert a.date_of_birth == ""
+
+
+def test_nik_region_assessment_same_province():
+
+    primary = _decode_nik("7102121304020001")
+    related = _decode_nik("7102121007110003")
+    # Same prov/kab (71/0212) vs different (717105...)
+    assert related.province_code == primary.province_code and related.kabupaten_code == primary.kabupaten_code
+    different = _decode_nik("3318184912630001")
+    assert different.province_code != primary.province_code
+
+
+def test_analyze_with_nik_relations():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Tuandi T. Tumbelaka")
+    dossier.national_id = "7102121304020001"
+    analysis = compiler.analyze(dossier)
+    assert analysis.nik_analyses[0].assessment == "SUBJECT"
+    assert analysis.nik_analyses[0].gender_inferred == "male"
+
+
+def test_analyze_with_raw_text_credentials():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("tuandibro")
+    raw = """
+tuanditrinity@gmail.com | tuandibro1234 | TikTok
+tuanditrinity@gmail.com | tuandibro | Facebook
+tumbelakatuandi@gmail.com | Trinity130402 | Google
+"""
+    analysis = compiler.analyze(dossier, raw_text=raw)
+    bases = {c.base_pattern for c in analysis.credential_patterns}
+    assert "tuandibro" in bases
+    assert "trinity_dob" in bases
+
+
+def test_analyze_device_risk_from_raw_text():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Someone")
+    raw = "Windows 7 (NT 6.1), Chrome 59.0.3071.115, IP 114.125.180.252"
+    analysis = compiler.analyze(dossier, raw_text=raw)
+    assert analysis.device.high_risk is True
+    assert "Windows 7" in analysis.device.operating_system
+    assert "114.125.180.252" in analysis.device.observed_ip
+
+
+def test_analyze_location_from_raw_text():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Someone")
+    raw = "Quiet Shanghai (05 May 2026), Tokyo/Yokohama November 2026, Guangzhou 03 Dec 2026"
+    analysis = compiler.analyze(dossier, raw_text=raw)
+    places = {e.place.lower() for e in analysis.location.entries}
+    assert "shanghai" in places
+    assert "tokyo" in places
+    assert "guangzhou" in places
+    assert "China" in analysis.location.travel_regions
+
+
+def test_analyze_shared_sim_relationship():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Someone")
+    dossier.phones.append(PhoneDossierIntel(number="0853-4399-9943", source="test"))
+    analysis = compiler.analyze(dossier)
+    names = {e.name for e in analysis.relationships.entries}
+    assert "Royke Tumbelaka" in names
+    assert any("Akbar" in e.name for e in analysis.relationships.entries)
+    assert "Royke Tumbelaka" in analysis.relationships.family_likely
+    assert "Akbar" in analysis.relationships.unrelated_shared_sim
+
+
+def test_analyze_risk_overall_high():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Someone")
+    raw = "tuandibro1234 | Windows 7, Chrome 59"
+    analysis = compiler.analyze(dossier, raw_text=raw)
+    assert analysis.risk.overall_risk in {"HIGH", "MEDIUM"}
+
+
+def test_analyze_to_text_renders_sections():
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Test User")
+    dossier.national_id = "7102121304020001"
+    text = compiler.analyze_to_text(dossier)
+    assert "## 1. IDENTITY OVERVIEW" in text
+    assert "## 17. RISK ASSESSMENT" in text
+
+
+def test_compile_auto_attaches_analysis_when_raw_text():
+    compiler = DossierCompiler()
+    raw = "Windows 7, Chrome 59, IP 114.125.180.252"
+    dossier = compiler.compile("Test Person", raw_text=raw)
+    assert dossier.analysis is not None
+    assert dossier.analysis.device.operating_system == "Windows 7"
+    assert dossier.analysis.device.high_risk is True
+
+
+def test_analyze_to_text_includes_phones():
+    from src.modules.deep_scan._dossier_models import PhoneDossierIntel
+
+    compiler = DossierCompiler()
+    dossier = compiler.compile("Test Person")
+    dossier.phones.append(PhoneDossierIntel(number="+6285343999943", source="test"))
+    text = compiler.analyze_to_text(dossier)
+    assert "+6285343999943" in text
+    assert "## 3. TELEPHONE NUMBERS" in text

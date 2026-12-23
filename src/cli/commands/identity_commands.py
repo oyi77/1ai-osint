@@ -13,7 +13,7 @@ import typer
 from ..app import app
 
 
-@app.command()
+@app.command("resolve")
 def resolve(
     input: str = typer.Argument(..., help="Identifier to resolve (email, username, phone, crypto address)"),
     output: str = typer.Option("json", help="Output format: json, sarif, pdf"),

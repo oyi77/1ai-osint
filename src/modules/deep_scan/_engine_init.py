@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from . import engine as _facade
+from ._engine_attrs import DeepScanEngineAttrs
 from .engine import (
     AccessTier,
     Any,
@@ -11,7 +12,7 @@ from .engine import (
 )
 
 
-class DeepScanEngineMixin:
+class DeepScanEngineMixin(DeepScanEngineAttrs):
     def __init__(
         self,
         max_iterations: int | None = None,

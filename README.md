@@ -100,6 +100,45 @@ uv run pre-commit install
 - **0 ruff errors** — with `--fix`
 - **AGI-friendly** — see [AGENTS.md](AGENTS.md) for our AI coding conventions
 
+## ICD 203 Intelligence Pipeline (`1ai`)
+
+A separate offline CLI (`src/pipeline.py`, entry point `1ai`) implementing the
+ICD 203 analytic cycle for finished intelligence products (IA / IB / IIR),
+distinct from the legacy `1ai-osint` OSINT scanner:
+
+```bash
+# Configure (see .env.example for LLM / case-root overrides)
+cp .env.example .env
+
+# Full ICD 203 cycle (offline; no network or API keys required)
+export ONECASE_ROOT=/tmp/cases ONECASE_OUTPUTS=/tmp/outputs
+uv run 1ai new-case --subject "target" --pr "Question 1" --pr "Question 2" --id CASE-1
+echo "evidence..." > /tmp/ev.txt
+uv run 1ai collect CASE-1 --focus PR-01 --file /tmp/ev.txt --module sherlock --outcome found
+uv run 1ai resolve CASE-1
+uv run 1ai judge CASE-1 --pr PR-01 --hypothesis "H1: ownership"
+uv run 1ai review CASE-1
+uv run 1ai render CASE-1 --product IA
+uv run 1ai purge CASE-1 --shred
+```
+
+| Command | Purpose |
+|---|---|
+| `1ai new-case` | Encrypted case with Priority Requirements, retention, OPSEC policy |
+| `1ai collect` | Capture evidence into AES-256-GCM vault (SHA-256, Admiralty rated) |
+| `1ai resolve` | PR coverage report (open / partially_answered / answered / gap) |
+| `1ai judge` | ACH matrix; engine computes likelihood + confidence deterministically |
+| `1ai review` | Adversarial pass / revise verdict per judgment |
+| `1ai render` | QA-gated IA / IB / IIR Markdown (blocks if any judgment failed review) |
+| `1ai purge --shred` | Crypto-shred case; retain audit tombstone + evidence hashes |
+
+Tradecraft enforced: exactly 7 ICD 203 likelihood terms; likelihood and
+confidence in separate sentences; no numeric percentages with likelihood;
+every `[OBSERVED]` claim cites a vault evidence UID; every judgment documents
+≥2 competing hypotheses and rejections; judgments failing review cannot render.
+
+See [`src/pipeline.py`](src/pipeline.py) and [`docs/evidence/case-study-icd203-pipeline.md`](docs/evidence/case-study-icd203-pipeline.md).
+
 See [docs/roadmap.md](docs/roadmap.md) for the full improvement plan to 10/10.
 
 Full documentation: [https://oyi77.github.io/1ai-osint/](https://oyi77.github.io/1ai-osint/)

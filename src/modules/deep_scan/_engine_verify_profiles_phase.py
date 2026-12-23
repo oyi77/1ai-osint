@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from . import engine as _facade
+from ._engine_attrs import DeepScanEngineAttrs
 from .engine import (
     Any,
     Awaitable,
@@ -13,7 +14,7 @@ from .engine import (
 )
 
 
-class DeepScanEngineMixin2:
+class DeepScanEngineMixin2(DeepScanEngineAttrs):
     async def _verify_profiles_phase(self, target: str, result: DeepScanResult) -> None:
         """Phase 4: Scrape social profiles and run vision-based correlation to verify identity.
 

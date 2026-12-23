@@ -140,6 +140,7 @@ _REGISTRY: dict[str, SourceEntry] = {
     "snusbase": SourceEntry(API, "SNUSBASE_API_KEY"),
     "hibp": SourceEntry(API, "HIBP_API_KEY"),
     "intelx": SourceEntry(API, "INTELX_API_KEY"),
+    "leakosint": SourceEntry(API, "LEAKOSINT_API_KEY"),
     "abuseipdb": SourceEntry(API, "ABUSEIPDB_API_KEY"),
     "censys": SourceEntry(API, "CENSYS_API_KEY"),
     "securitytrails": SourceEntry(API, "SECURITYTRAILS_API_KEY"),

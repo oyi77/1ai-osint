@@ -60,7 +60,7 @@ def rate_source(source: str) -> str:
         return "C"
     if s in {"etherscan", "bscscan", "solscan", "blockchain_info", "mempool"}:
         return "B"
-    if s in {"snylla", "snusbase", "dehashed", "leakcheck", "intelx", "hibp"}:
+    if s in {"snylla", "snusbase", "dehashed", "leakcheck", "intelx", "hibp", "leakosint"}:
         return "C"
     return "F"
 

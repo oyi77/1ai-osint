@@ -58,10 +58,12 @@ function App() {
     setErrorMessage(null);
 
     try {
+      const controller = new AbortController();
       const res = await fetch(`${API_BASE}/api/scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target, fast: true, max_iterations: 3 })
+        body: JSON.stringify({ target, fast: true, max_iterations: 3 }),
+        signal: controller.signal
       });
       const data = await res.json();
       if (!res.ok || !data.job_id) {
@@ -83,12 +85,15 @@ function App() {
     let consecutiveFailures = 0;
     let stopped = false;
     let timeout: number | undefined;
+    const controller = new AbortController();
 
     const poll = async () => {
       if (stopped) return;
       attempts += 1;
       try {
-        const res = await fetch(`${API_BASE}/api/scan/${jobId}`);
+        const res = await fetch(`${API_BASE}/api/scan/${jobId}`, {
+          signal: controller.signal
+        });
         if (!res.ok) {
           throw new Error(`Poll failed: ${res.status}`);
         }
@@ -139,6 +144,7 @@ function App() {
     return () => {
       stopped = true;
       clearTimeout(timeout);
+      controller.abort();
     };
   }, [status, jobId]);
 
