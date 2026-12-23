@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     breachdirectory_api_key: str = ""
     snusbase_api_key: str = ""
     intelx_api_key: str = ""
+    leakosint_api_key: str = ""
 
     # GitHub
     github_token: str = ""

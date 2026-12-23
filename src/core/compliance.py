@@ -203,7 +203,7 @@ for _name, _note in _LEGITIMATE_INTEREST_SOURCES.items():
     _register(_name, LegalBasis.LEGITIMATE_INTEREST, tos_notes=_note)
 
 # — Paid breach DBs: legal review required before production use (blueprint §3 ⛔) —
-for _name in ("dehashed", "intelx", "leakcheck", "snusbase", "snylla", "scylla"):
+for _name in ("dehashed", "intelx", "leakcheck", "snusbase", "snylla", "scylla", "leakosint"):
     _register(
         _name,
         LegalBasis.UNDOCUMENTED,

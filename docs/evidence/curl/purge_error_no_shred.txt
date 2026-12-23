@@ -1,0 +1,4 @@
+$ 1ai purge CASE-EVID
+rc: 0
+stderr:
+

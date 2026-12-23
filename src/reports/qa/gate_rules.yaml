@@ -1,0 +1,104 @@
+# --- ICD 203 analytic standards ---
+version: 1
+product_types:
+  intelligence_assessment:
+    required_frontmatter: [product_type, case_id, product_number, handling, produced_on, status]
+    required_sections:
+      - "KEY JUDGMENTS"
+      - "SCOPE, METHODOLOGY, AND LIMITATIONS"
+      - "GAPS AND OPEN QUESTIONS"
+      - "ANNEX C"
+    require_tear_line: false
+    require_confidence: true
+  iir:
+    required_frontmatter: [product_type, case_id, product_number, handling, produced_on, urgency, evaluated]
+    required_sections: ["TEXT"]
+    require_tear_line: true
+    require_confidence: false
+    unevaluated_flag_must_be: false
+  intelligence_bulletin:
+    required_frontmatter: [product_type, case_id, product_number, handling, produced_on]
+    required_sections: ["SUMMARY", "THE BOTTOM LINE"]
+    require_tear_line: false
+    require_confidence: true
+
+likelihood_terms:
+  - "almost no chance"
+  - "remote"
+  - "highly unlikely"
+  - "highly improbable"
+  - "unlikely"
+  - "improbable"
+  - "roughly even chance"
+  - "roughly even odds"
+  - "likely"
+  - "probable"
+  - "very likely"
+  - "highly probable"
+  - "almost certain"
+  - "almost certainly"
+  - "nearly certain"
+  - "all but certain"
+
+confidence_terms: ["HIGH CONFIDENCE", "MODERATE CONFIDENCE", "LOW CONFIDENCE"]
+
+statement_types: ["[OBSERVED]", "[INFERENCE]", "[ASSUMPTION]"]
+
+evidence_ref_pattern: '\[EV-[0-9a-fA-F]{8}\]'
+
+rules:
+  - id: ICD203-001
+    description: "Every judgment must carry standardized likelihood term"
+    severity: error
+    type: judgment
+    check: likelihood_present
+  - id: ICD203-002
+    description: "Every judgment must carry confidence level, stated in SEPARATE sentence from likelihood"
+    severity: error
+    type: judgment
+    check: confidence_present_and_separated
+  - id: ICD203-003
+    description: "Likelihood term and numeric percentage must never appear in same sentence"
+    severity: warning
+    type: text
+    check: no_percent_with_likelihood
+  - id: ICD203-004
+    description: "Alternative explanations / ACH present for assessed products"
+    severity: warning
+    type: product
+    check: alternatives_section_present
+  - id: ICD203-005
+    description: "Every [OBSERVED] claim must carry evidence reference"
+    severity: error
+    type: text
+    check: observed_claims_have_evidence
+  - id: ICD203-006
+    description: "Gaps and limitations must be explicitly stated"
+    severity: error
+    type: product
+    check: gaps_section_filled
+  - id: STRUCT-001
+    description: "No unresolved template placeholders in rendered output"
+    severity: error
+    type: text
+    check: no_unresolved_placeholders
+  - id: STRUCT-002
+    description: "All evidence references must resolve items in case vault"
+    severity: error
+    type: evidence
+    check: evidence_refs_resolve
+  - id: STRUCT-003
+    description: "Evidence vault items must carry sha256 + collection date + rating"
+    severity: error
+    type: evidence
+    check: evidence_metadata_complete
+  - id: STRUCT-004
+    description: "Tear line present and balanced (IIR only)"
+    severity: error
+    type: product
+    check: tear_line_integrity
+  - id: STRUCT-005
+    description: "Required sections present and non-stub"
+    severity: error
+    type: product
+    check: required_sections_nonstub

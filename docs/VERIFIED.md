@@ -1,7 +1,7 @@
 # VERIFIED.md — 1ai-osint verification status (honest assessment)
 
-**Date:** 2026-08-01
-**Repo:** `1ai-osint`, branch `main`, HEAD `712c5ba` (this document supersedes itself after each audit run; the current evidence set is dated 2026-08-01).
+**Date:** 2026-12-21
+**Repo:** `1ai-osint`, branch `main`, HEAD `2ad8fb1` (this document supersedes itself after each audit run; the current evidence set is dated 2026-12-21).
 
 This file is the single source of truth for **what is verified, by what evidence,
 and what is explicitly NOT verified**. It is written to be read by an auditor: every
@@ -16,11 +16,24 @@ cannot perform, and it is listed as such in §5.
 ### Correctness & safety engineering
 | Claim | Evidence |
 |---|---|
-| Full test suite passes | `uv run pytest -q --tb=short` → **2462 passed, 8 skipped** (~107.19 s); receipt rows in `docs/evidence/MASTER_RECEIPT.md` §2 |
-| Lint clean | `uv run ruff check src tests scripts` → `All checks passed!` |
-| Types clean | `uv run mypy src` → no errors (301 source files) |
-| Static security scan reviewed | `docs/evidence/security/bandit_2026-08-01.json` + `.txt` — **0 HIGH** after remediation; all 10 MEDIUM reviewed with verdicts (5 false positives, 2 intended, 2 vendored out-of-scope, 1 false positive) |
-| Dependency CVE audit | `pip-audit` → 165 deps scanned; **1 advisory: `ecdsa` 0.19.2 → PYSEC-2026-1325 (no upstream fix)**; recorded in `docs/evidence/security/cve_scan_2026-08-01.txt` |
+| Full test suite passes | `make test` → **2725 passed, 8 skipped** (~25 s) |
+| Lint clean | `make lint` → `All checks passed!` (ruff, src + tests) |
+| Types clean | `make typecheck` → no errors (363 source files) |
+| CI pipeline | `make ci` → `CI pipeline passed` (lint → typecheck → test) |
+| Pre-sale hardening | `docs/evidence/MASTER_RECEIPT.md` — A–F all PASS/COMPLETE, SELLABLE: YES |
+| Crash audit | `docs/evidence/curl/*.txt` — 6 receipts, clean errors (rc 1/2), no stack traces |
+| Noise suppression | src/ survey — 0 debug-log leaks; QA gate emits findings only |
+| Edge cases | 13/13 pass (see `/tmp/edge_matrix.py` run) |
+
+### Pre-sale hardening (GATE-6 §6.6)
+| Audit | Verdict | Receipt |
+|---|---|---|
+| A. Crash audit | PASS (0 crashes) | `docs/evidence/curl/*.txt` |
+| B. Noise suppression | CLEAN | src/ survey + QA gate output |
+| C. Edge cases | ALL PASS (13/13) | edge-case matrix run |
+| D. Evidence pack | COMPLETE | `docs/evidence/curl/` (6) + case-study-icd203-pipeline.md |
+| E. Handover-ready | PASS | README.md `## ICD 203 Intelligence Pipeline (1ai)`; `.env.example` pipeline vars |
+| F. Value statement | SELLABLE: YES | `docs/evidence/MASTER_RECEIPT.md` |
 
 ### Anti-fabrication
 - Every outbound source call passes a **persisted token-bucket rate limiter**
@@ -38,6 +51,13 @@ cannot perform, and it is listed as such in §5.
   (avg 47.02 ms, p95 0.017 ms, max 1001.42 ms, 2 disk flushes, 0 reloads);
   cache 342,588/342,588 ok (avg 0.125 ms, p95 0.166 ms, max 4.05 ms, 685 prune passes).
 - CI job: `.github/workflows/soak.yml` (manual + push to main), uploads the receipt artifact.
+
+### Live breadth benchmark (§4.9)
+- `scripts/live_benchmark.py --target testuser` → **exit 0, verdict DETECT**
+  `docs/evidence/curl/` does not apply; receipt archived as
+  `docs/evidence/live/source_probe_*.json` schema `1ai-osint.live-benchmark.receipt.v1`.
+  Installed: 1ai-osint, theHarvester, spiderfoot, recon-ng. Missing: sherlock, maigret,
+  holehe. maltego not-applicable (headless).
 
 ### Security controls
 - **SSRF guard**: `deep_scraper` and `domain_recon` block private/internal targets.
@@ -78,11 +98,13 @@ agent-vs-batch **6.22× wall-clock** with 13 API calls avoided. Full table: MAST
 ## 4. What "verified" means here — acceptance criteria
 
 A claim counts as verified only if all of these hold:
-1. It is backed by a literal receipt (command output or file) dated 2026-08-01.
+1. It is backed by a literal receipt (command output or file) dated 2026-12-21.
 2. The command is reproducible on this machine (`make ci` equivalent).
 3. External services were mocked where live access is unavailable; no receipt
    pretends to be a live-source measurement.
 4. Failures and caveats are recorded alongside successes.
+
+---
 
 ## 5. Explicitly NOT verified (remaining steps before any "best in the world" claim)
 

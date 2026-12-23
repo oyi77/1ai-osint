@@ -124,7 +124,12 @@ def _load_jobs() -> dict[str, dict[str, Any]]:
         for item in items:
             if item.get("status") == "running":
                 item["status"] = "interrupted"
-        return {item["job_id"]: item for item in items[:_MAX_PERSISTED_JOBS]}
+        loaded = {item["job_id"]: item for item in items[:_MAX_PERSISTED_JOBS]}
+        if len(loaded) > _MAX_PERSISTED_JOBS:
+            ordered = sorted(loaded.items(), key=lambda item: str(item[1].get("created_at") or ""))
+            for stale_id, _ in ordered[: len(loaded) - _MAX_PERSISTED_JOBS]:
+                loaded.pop(stale_id, None)
+        return loaded
     except Exception as exc:
         logger.warning("failed to load persisted jobs from %s: %s", _JOBS_FILE, exc)
         return {}

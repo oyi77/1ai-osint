@@ -204,6 +204,9 @@ class GCLookupTool(BaseOSINTTool):
 
     def _save_to_db(self, phone: str, findings: list[Finding]) -> None:
         """Persist profile+tags to the shared phone-intel DB (best-effort)."""
+        db_path = self.db_path
+        if not db_path:
+            return
         try:
             from src.modules.phone_intel import db as phone_db
 
@@ -215,7 +218,7 @@ class GCLookupTool(BaseOSINTTool):
                 elif f.title == "GetContact tags":
                     tags = (f.raw_data or {}).get("tags") or []
             phone_db.save_lookup(
-                self.db_path,
+                db_path,
                 phone,
                 "getcontact",
                 {"profile": profile, "tags": tags},

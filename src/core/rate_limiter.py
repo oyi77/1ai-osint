@@ -8,6 +8,8 @@ throttling); it never touches disk.
 
 import asyncio
 import json
+import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -52,9 +54,17 @@ class RateLimiter:
             self._flush()
 
     def _flush(self) -> None:
-        """Force-write dirty state to disk."""
+        """Force-write dirty state to disk atomically."""
         if self._dirty:
-            self.state_file.write_text(json.dumps(self._state))
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=self.state_file.parent, prefix=f".{self.state_file.name}.")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as file:
+                    json.dump(self._state, file)
+                os.replace(name, self.state_file)
+            finally:
+                if os.path.exists(name):
+                    os.unlink(name)
             self._dirty = False
             self._last_flush = time.time()
 

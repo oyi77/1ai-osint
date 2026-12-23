@@ -29,6 +29,18 @@ logger = logging.getLogger(__name__)
 
 # Sources that have search_for_address with structured API responses
 _STRUCTURED_SOURCES = {
+    "leakosint": {
+        "api": "leakosintapi.com",
+        "fields": [
+            "email",
+            "username",
+            "password_hash",
+            "phone",
+            "domain",
+            "ip_address",
+            "name",
+        ],
+    },
     "dehashed": {
         "api": "api.dehashed.com",
         "fields": [

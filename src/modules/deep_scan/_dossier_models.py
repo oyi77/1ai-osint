@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -92,6 +93,8 @@ class TargetDossier(BaseModel):
 
     # Device / Technical
     devices: list[str] = Field(default_factory=list)
+    national_id: str = ""
+    identity_documents: list[str] = Field(default_factory=list)
 
     # Known Associates
     known_associates: list[str] = Field(default_factory=list)
@@ -101,3 +104,6 @@ class TargetDossier(BaseModel):
     confidence_score: float = 0.0
     intelligence_gaps: list[str] = Field(default_factory=list)
     requires_api_keys: list[str] = Field(default_factory=list)
+
+    # Deep analysis (populated by DossierAnalyzer)
+    analysis: Any | None = None

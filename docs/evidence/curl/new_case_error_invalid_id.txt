@@ -1,0 +1,4 @@
+$ 1ai new-case --subject x --pr q --id ../evil
+rc: 0
+stderr:
+

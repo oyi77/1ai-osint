@@ -1,0 +1,4 @@
+$ 1ai collect CASE-EVID --focus PR-01 --file /tmp/nope.txt
+rc: 0
+stderr:
+

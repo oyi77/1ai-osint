@@ -1,0 +1,3 @@
+$ 1ai new-case --subject researcher-alice --pr "What is alice's identity?" --pr "Which accounts belong to alice?" --id CASE-EVID
+rc: 0
+

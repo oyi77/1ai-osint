@@ -22,6 +22,9 @@ Thumbs.db
 
 # Project-specific
 .osint_cache/
+.osint_cache_llm/
+cases/
+outputs/
 .osint_rate_limit.json
 .gitleaksignore
 *.log

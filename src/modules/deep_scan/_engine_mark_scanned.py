@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from . import engine as _facade
+from ._engine_attrs import DeepScanEngineAttrs
 from .engine import (
     DeepScanResult,
     Identifier,
 )
 
 
-class DeepScanEngineMixin3:
+class DeepScanEngineMixin3(DeepScanEngineAttrs):
     def _mark_scanned(self, mod_name: str, target: str) -> None:
         """Record a successfully (or permanently) processed module+target pair."""
         self._scanned_pairs.add((mod_name, target.strip().lower()))

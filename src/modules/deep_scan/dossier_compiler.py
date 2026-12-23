@@ -14,6 +14,7 @@ from src.modules.deep_scan._dossier_models import (
     TargetDossier,
     WorkHistory,
 )
+from src.modules.deep_scan.analysis import DossierAnalyzer
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ class DossierCompiler:
         wayback_results: list[Any] | None = None,
         social_findings: list[Any] | None = None,
         deep_scan_result: Any = None,
+        raw_text: str | None = None,
     ) -> TargetDossier:
         """Compile all intelligence into a dossier."""
         import uuid
@@ -259,4 +261,115 @@ class DossierCompiler:
         )
         dossier.confidence_score = round(filled / 8.0, 2)
 
+        # Auto-run deep analysis when raw dossier text is available.
+        if raw_text:
+            from src.modules.deep_scan.analysis import DossierAnalyzer
+
+            dossier.analysis = DossierAnalyzer().analyze(dossier, raw_text=raw_text)
+
         return dossier
+
+    # ------------------------------------------------------------------
+    # Deep analysis (TT-19407008 style structured sections)
+    # ------------------------------------------------------------------
+    def analyze(
+        self,
+        dossier: TargetDossier,
+        *,
+        raw_text: str | None = None,
+    ):
+        """Run the deep analysis pipeline over a compiled dossier."""
+        return DossierAnalyzer().analyze(dossier, raw_text=raw_text)
+
+    def analyze_to_text(
+        self,
+        dossier: TargetDossier,
+        *,
+        raw_text: str | None = None,
+    ) -> str:
+        """Render the deep analysis as a Markdown string (sections 1-26)."""
+        from src.modules.deep_scan.analysis import DossierAnalyzer
+
+        analysis = dossier.analysis or DossierAnalyzer().analyze(dossier, raw_text=raw_text)
+        lines: list[str] = []
+        a = analysis
+
+        lines.append("## 1. IDENTITY OVERVIEW")
+        lines.append(f"- Full Name: {dossier.full_name or '(unknown)'}")
+        if dossier.aliases:
+            lines.append(f"- Aliases: {', '.join(dossier.aliases)}")
+        lines.append(f"- Known locations: {', '.join(dossier.known_locations) or '(none)'}")
+        lines.append(f"- Confidence: {dossier.confidence_score:.0%}")
+        lines.append("")
+
+        lines.append("## 2. IDENTITY DOCUMENT NUMBERS")
+        if a.nik_analyses:
+            lines.append("| Doc No. | Province | Kab/Kota | DOB (ISO) | Gender | Assessment | Confidence |")
+            lines.append("|---|---|---|---|---|---|---|")
+            for n in a.nik_analyses:
+                lines.append(
+                    f"| {n.raw} | {n.province_code or '-'} | {n.kabupaten_code or '-'} "
+                    f"| {n.date_of_birth or '-'} | {n.gender_inferred} "
+                    f"| {n.assessment} | {n.confidence} |"
+                )
+        else:
+            lines.append("_No NIK/doc numbers parsed._")
+        lines.append("")
+
+        lines.append("## 3. TELEPHONE NUMBERS")
+        if a.phone_analyses:
+            lines.append("| Number | Operator | Source | Confidence |")
+            lines.append("|---|---|---|---|")
+            for p in a.phone_analyses:
+                lines.append(f"| {p.number} | {p.operator or '-'} | - | {p.confidence} |")
+        else:
+            lines.append("_No phone numbers parsed._")
+        lines.append("")
+
+        lines.append("## 5. COMPROMISED CREDENTIALS (PATTERN ANALYSIS)")
+        if a.credential_patterns:
+            lines.append("| Account | Password | Base Pattern | Entropy | Plaintext |")
+            lines.append("|---|---|---|---|---|")
+            for c in a.credential_patterns:
+                lines.append(
+                    f"| {c.account} | {c.password} | {c.base_pattern or '-'} "
+                    f"| {c.entropy} | {'yes' if c.plaintext else 'no (hashed)'} |"
+                )
+        else:
+            lines.append("_No credential rows parsed._")
+        lines.append("")
+
+        lines.append("## 9. DEVICE & TECHNICAL FINGERPRINT")
+        lines.append(f"- OS: {a.device.operating_system or '(unknown)'}")
+        lines.append(f"- Browser: {a.device.browser or '(unknown)'}")
+        lines.append(f"- Observed IP: {a.device.observed_ip or '(unknown)'}")
+        lines.append(f"- High-risk: {a.device.high_risk}")
+        if a.device.risk_reason:
+            lines.append(f"- Reason: {a.device.risk_reason}")
+        lines.append("")
+
+        lines.append("## 10. ASSOCIATED PERSONS & LINKED RECORDS")
+        if a.relationships.entries:
+            lines.append("| Name | Link to Subject | Link Type | Confidence | Evidence |")
+            lines.append("|---|---|---|---|---|")
+            for r in a.relationships.entries:
+                lines.append(
+                    f"| {r.name} | {r.link_to_subject or '-'} | {r.link_type or '-'} "
+                    f"| {r.confidence} | {r.evidence or '-'} |"
+                )
+        else:
+            lines.append("_No associated persons parsed._")
+        lines.append("")
+
+        lines.append("## 17. RISK ASSESSMENT & SECURITY POSTURE")
+        if a.risk.factors:
+            lines.append("| Factor | Detail | Severity | Confidence |")
+            lines.append("|---|---|---|---|")
+            for f in a.risk.factors:
+                lines.append(f"| {f.factor} | {f.detail} | {f.severity} | {f.confidence} |")
+        else:
+            lines.append("_No risk factors detected._")
+        lines.append(f"**Overall risk: {a.risk.overall_risk}**")
+        lines.append("")
+
+        return "\n".join(lines)

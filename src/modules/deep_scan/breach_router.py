@@ -30,6 +30,7 @@ BREACH_API_KEYS: dict[str, str] = {
     "snusbase": "snusbase_api_key",
     "snylla": "scylla_api_key",
     "intelx": "intelx_api_key",
+    "leakosint": "leakosint_api_key",
 }
 
 
