@@ -19,6 +19,7 @@ from src.core.logging_config import setup_logging as _setup_logging  # noqa: E40
 from .commands import (  # noqa: E402
     config_commands,  # noqa: F401
     crypto_commands,  # noqa: F401
+    entity_commands,  # noqa: F401
     identity_commands,  # noqa: F401
     monitor_commands,  # noqa: F401
     node_commands,  # noqa: F401
