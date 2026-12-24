@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, ShieldCheck, ExternalLink, Activity, Network } from 'lucide-react';
+import { Search, Loader2, ShieldCheck, ExternalLink, Activity, Network, GitBranch } from 'lucide-react';
+import { CaseWorkspace } from './CaseWorkspace';
 import './index.css';
+
+type View = 'search' | 'cases';
 
 // Polling bounds for the job-status loop: stop after ~3 minutes or after
 // several consecutive network/HTTP failures, then surface a message instead
@@ -47,6 +50,7 @@ function App() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [view, setView] = useState<View>('cases');
 
   const startScan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,11 +154,37 @@ function App() {
 
   return (
     <div className="app-container">
-      {/* Hero Section */}
-      <header className={`hero-section ${status !== 'idle' ? 'compact' : ''}`}>
-        <h1 className="hero-title">ZKIT Engine</h1>
-        <p className="hero-subtitle">Advanced Identity Correlation & OSINT Platform</p>
-      </header>
+      {/* View Switcher Nav */}
+      <div className="flex justify-center mb-6">
+        <div className="inline-flex bg-slate-900 border border-slate-800 p-1 rounded-xl shadow-lg">
+          <button
+            onClick={() => setView('cases')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition ${
+              view === 'cases' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <GitBranch className="w-4 h-4" /> Intelligence Cases (ICD 203)
+          </button>
+          <button
+            onClick={() => setView('search')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition ${
+              view === 'search' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Search className="w-4 h-4" /> Live OSINT Search
+          </button>
+        </div>
+      </div>
+
+      {view === 'cases' ? (
+        <CaseWorkspace />
+      ) : (
+        <>
+          {/* Hero Section */}
+          <header className={`hero-section ${status !== 'idle' ? 'compact' : ''}`}>
+            <h1 className="hero-title">ZKIT Engine</h1>
+            <p className="hero-subtitle">Advanced Identity Correlation & OSINT Platform</p>
+          </header>
 
       {/* Search Bar */}
       <div className="search-container">
@@ -276,6 +306,8 @@ function App() {
             <p className="text-muted">An error occurred while processing the deep scan. Check backend logs.</p>
           )}
         </div>
+      )}
+        </>
       )}
 
     </div>

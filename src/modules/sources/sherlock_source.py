@@ -1,11 +1,14 @@
-"""Sherlock source adapter for username enumeration."""
+"""Sherlock source adapter for username enumeration with normalized parser."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import os
 import shutil
+import tempfile
+from typing import List
 
 from src.modules.sources.base import RawLeak
 
@@ -13,27 +16,24 @@ logger = logging.getLogger(__name__)
 
 
 class SherlockSource:
-    """Use sherlock-project to find usernames across social networks."""
+    """Use sherlock-project to find usernames across social networks with normalized output."""
 
     def __init__(self, timeout: float = 120.0):
         self.timeout = timeout
 
-    async def fetch_raw_leaks(self) -> list[RawLeak]:
+    async def fetch_raw_leaks(self) -> List[RawLeak]:
         """Sherlock requires a username target — no bulk fetch."""
         return []
 
-    async def search_for_address(self, address: str) -> list[RawLeak]:
-        """Search for a username across social networks using sherlock."""
-        leaks: list[RawLeak] = []
+    async def search_for_address(self, address: str) -> List[RawLeak]:
+        """Search for a username across social networks using sherlock with normalized output."""
+        leaks: List[RawLeak] = []
         sherlock_path = shutil.which("sherlock")
         if not sherlock_path:
             logger.debug("Sherlock: binary not found, skipping")
             return leaks
 
         try:
-            import os
-            import tempfile
-
             with tempfile.NamedTemporaryFile(
                 suffix=".json",
                 delete=False,
@@ -63,19 +63,20 @@ class SherlockSource:
                     results = json.loads(raw)
                     for site, data in results.items():
                         if data.get("status") == "Claimed":
+                            url = data.get("url", "")
                             leaks.append(
                                 RawLeak(
-                                    text=f"Username '{address}' found on {site}: {data.get('url', '')}",
+                                    text=f"Username '{address}' found on {site}: {url}",
                                     source_name="sherlock",
-                                    source_url=data.get("url", ""),
+                                    source_url=url,
                                 )
                             )
                 except json.JSONDecodeError:
-                    if raw.strip():
-                        text = raw
+                    text = raw
+                    if text.strip():
                         leaks.append(
                             RawLeak(
-                                text=text,
+                                text=f"Username '{address}' found on unknown source",
                                 source_name="sherlock",
                                 source_url="",
                             )

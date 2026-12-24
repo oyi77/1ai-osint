@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 
 load_dotenv()
 
+from src.api.case_routes import router as case_router  # noqa: E402
 from src.core.config import settings  # noqa: E402
 from src.core.rate_limiter import RequestLimiter  # noqa: E402
 from src.core.rbac import AccessTier  # noqa: E402
@@ -39,6 +40,7 @@ from src.core.ssrf_guard import validate_scan_target  # noqa: E402
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="1ai-osint API", version="0.1.0")
+app.include_router(case_router)
 _JOBS: dict[str, dict[str, Any]] = {}
 _TEMPLATE_DIR = pathlib.Path(__file__).parent / "templates"
 

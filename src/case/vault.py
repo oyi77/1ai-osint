@@ -31,9 +31,7 @@ from io import TextIOWrapper
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Literal, Optional, Union, cast
 
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
+from src.case.accel import fast_decrypt, fast_encrypt
 from src.case.schema import Evidence, InfoCredibility, SourceReliability
 
 _NONCE_LEN = 12
@@ -101,20 +99,14 @@ def _fsync_dir(path: Path) -> None:
 
 
 def _encrypt(content: bytes, key: bytes) -> bytes:
-    nonce = os.urandom(_NONCE_LEN)
-    ct = AESGCM(key).encrypt(nonce, content, None)
-    return _MAGIC + nonce + ct
+    return fast_encrypt(content, key, magic=_MAGIC)
 
 
 def _decrypt(blob: bytes, key: bytes) -> bytes:
-    if not blob.startswith(_MAGIC) or len(blob) < len(_MAGIC) + _NONCE_LEN + _TAG_LEN:
-        raise CorruptedVaultError("Invalid vault ciphertext format")
-    payload = blob[len(_MAGIC):]
-    nonce, ct = payload[:_NONCE_LEN], payload[_NONCE_LEN:]
     try:
-        return AESGCM(key).decrypt(nonce, ct, None)
-    except InvalidTag as exc:
-        raise CorruptedVaultError("Authentication failed: evidence was tampered with or key changed") from exc
+        return fast_decrypt(blob, key, magic=_MAGIC)
+    except ValueError as exc:
+        raise CorruptedVaultError(str(exc)) from exc
 
 
 class _VaultLock:
