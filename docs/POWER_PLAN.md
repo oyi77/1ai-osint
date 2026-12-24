@@ -102,12 +102,12 @@ entitas lintas-module (correlation), (3) otomatis memonitor perubahan, dan
 - **Acceptance**: dossier + summary bahasa Indonesia/Inggris, grounded di findings.
 
 ### P3.2 Risk Scoring / Anomaly
-- Risk scorer: skor entitas dari jumlah sumber terhubung, freshness, severity
+- [DONE] Risk scorer: skor entitas dari jumlah sumber terhubung, freshness, severity
   breach, tag kontroversial. Naik/turun otomatis.
 - **Acceptance**: entitas dengan banyak breach + fresh → skor tinggi.
 
 ### P3.3 False-Positive Filtering
-- AI filter hasil module (mirip gitleaks false-positive). Terapkan ke
+- [DONE] AI filter hasil module (mirip gitleaks false-positive). Terapkan ke
   people_finder/social dorks (banyak FP saat ini).
 - **Acceptance**: hasil module melewati AI gate, FP berkurang terukur.
 
