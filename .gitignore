@@ -25,6 +25,8 @@ Thumbs.db
 .osint_cache_llm/
 cases/
 outputs/
+investigations/
+state/
 .osint_rate_limit.json
 .gitleaksignore
 *.log

@@ -56,6 +56,13 @@ CREATE TABLE IF NOT EXISTS entity_links (
 );
 CREATE INDEX IF NOT EXISTS idx_links_src ON entity_links(source_entity);
 CREATE INDEX IF NOT EXISTS idx_links_tgt ON entity_links(target_entity);
+
+CREATE TABLE IF NOT EXISTS entity_snapshots (
+    entity_id      TEXT PRIMARY KEY,
+    snapshot_data  TEXT NOT NULL,
+    snapshot_at    TEXT NOT NULL,
+    version        INTEGER NOT NULL DEFAULT 1
+);
 """
 
 
@@ -287,5 +294,39 @@ class EntityIntelDB:
                 )
                 conn.commit()
                 return link
+            finally:
+                conn.close()
+
+    def save_snapshot(self, identifier: str, snapshot_data: dict[str, Any]) -> None:
+        """Save a snapshot of entity intelligence data."""
+        entity_id = self.get_or_create_entity(identifier)
+        now = _now()
+        with _lock:
+            conn = _connect(self.db_path)
+            try:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO entity_snapshots (entity_id, snapshot_data, snapshot_at, version)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (entity_id, json.dumps(snapshot_data), now, 1),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    def get_snapshot(self, identifier: str) -> Optional[dict[str, Any]]:
+        """Retrieve the latest snapshot for an entity."""
+        norm_type, norm_id = normalize_identifier(identifier)
+        with _lock:
+            conn = _connect(self.db_path)
+            try:
+                row = conn.execute(
+                    "SELECT snapshot_data FROM entity_snapshots WHERE entity_id = (SELECT entity_id FROM entities WHERE normalized = ?)",
+                    (norm_id,),
+                ).fetchone()
+                if not row:
+                    return None
+                return json.loads(row["snapshot_data"])
             finally:
                 conn.close()

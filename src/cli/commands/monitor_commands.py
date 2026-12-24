@@ -4,11 +4,68 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import os
 
 import typer
 
 from ..app import app
+
+
+@app.command("watch")
+def watch_cmd(
+    target: str = typer.Argument(..., help="Identifier or name to add to monitoring watchlist"),
+    target_type: str = typer.Option("username", help="Target type (username, email, phone, domain, crypto)"),
+    interval: int = typer.Option(24, help="Check interval in hours"),
+    tags: str = typer.Option("", help="Comma-separated tags"),
+) -> None:
+    """Add a target to the persistent monitoring watchlist."""
+    from src.modules.monitoring.watchlist import WatchlistManager
+    manager = WatchlistManager()
+    tag_list = [t.strip() for t in tags.split(",") if t.strip()]
+    target_obj = manager.add_target(
+        target=target,
+        target_type=target_type,
+        tags=tag_list,
+        interval_hours=interval,
+    )
+    typer.echo(f"Added target {target_obj.target} ({target_obj.target_type}) to watchlist (every {target_obj.interval_hours}h)")
+
+
+@app.command("monitor-check")
+def monitor_check_cmd(
+    target: str = typer.Argument(..., help="Target identifier to check against entity intel DB"),
+    telegram: bool = typer.Option(False, help="Dispatch alerts via Telegram"),
+    webhook: bool = typer.Option(False, help="Dispatch alerts via webhook"),
+) -> None:
+    """Run a monitoring check, compare snapshots using ChangeDetector, and dispatch alerts."""
+    from src.modules.entity_intel.db import EntityIntelDB
+    from src.modules.entity_intel.dossier import DossierGenerator
+    from src.modules.monitoring.alerter import AlertDispatcher
+    from src.modules.monitoring.change_detector import ChangeDetector
+    from src.modules.monitoring.telegram_alerter import TelegramAlerter
+    from src.modules.monitoring.webhook_alerter import WebhookAlerter
+
+    db = EntityIntelDB()
+    generator = DossierGenerator(db)
+    current_report = generator.generate(target)
+    current_dict = current_report.model_dump(mode="json")
+
+    previous_dict = db.get_snapshot(target)
+
+    detector = ChangeDetector()
+    events = detector.detect_changes(previous_dict, current_dict, target=target)
+
+    dispatcher = AlertDispatcher()
+    if telegram:
+        from src.modules.monitoring.telegram_alerter import TelegramAlerter
+        dispatcher.register_channel("telegram", TelegramAlerter())
+    if webhook:
+        from src.modules.monitoring.webhook_alerter import WebhookAlerter
+        dispatcher.register_channel("webhook", WebhookAlerter())
+
+    sent = dispatcher.dispatch(events)
+    typer.echo(f"Monitor check complete for {target}: {len(events)} change event(s) detected, {sent} alert(s) dispatched.")
+
+    db.save_snapshot(target, current_dict)
 
 
 @app.command()
@@ -18,7 +75,7 @@ def monitor(
     sources: str = typer.Option("all", help="Comma-separated source names or 'all'"),
     telegram: bool = typer.Option(False, help="Send alerts via Telegram"),
 ) -> None:
-    """Continuously monitor an identity for new connections and leaks."""
+    """Continuously monitor an identity for new connections and leaks (legacy streaming mode)."""
 
     async def _monitor() -> None:
         from src.core.compliance import min_tier_for, record_audit, source_allows_tier
@@ -82,29 +139,19 @@ def monitor(
                             typer.echo(f"  [{name}] New leak: {leak.source_url or leak.text[:80]}")
 
                             if telegram and keys:
-                                import httpx
-
-                                bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
-                                chat_id = os.getenv("TELEGRAM_CHAT_ID", "")
-                                if bot_token and chat_id:
-                                    key_summary = ", ".join(k.key_type.value for k in keys[:5])
-                                    msg = (
-                                        f"\U0001f50d [{name}] {len(keys)} key(s) found: {key_summary}\n"
-                                        f"{leak.source_url or leak.text[:200]}"
-                                    )
-                                    try:
-                                        async with httpx.AsyncClient() as client:
-                                            await client.post(
-                                                f"https://api.telegram.org/bot{bot_token}/sendMessage",
-                                                json={
-                                                    "chat_id": chat_id,
-                                                    "text": msg,
-                                                    "parse_mode": "HTML",
-                                                },
-                                                timeout=10,
-                                            )
-                                    except Exception as exc:
-                                        typer.echo(f"  Telegram alert failed: {exc}", err=True)
+                                from src.modules.monitoring.models import ChangeEvent, ChangeSeverity, ChangeType
+                                from src.modules.monitoring.telegram_alerter import TelegramAlerter
+                                alerter = TelegramAlerter()
+                                import uuid
+                                ev = ChangeEvent(
+                                    event_id=f"evt-{uuid.uuid4().hex[:8]}",
+                                    target=target,
+                                    change_type=ChangeType.NEW_BREACH,
+                                    severity=ChangeSeverity.HIGH,
+                                    description=f"[{name}] {len(keys)} key(s) found: {leak.source_url or leak.text[:200]}",
+                                    source_module=name,
+                                )
+                                alerter.send(ev)
                 except asyncio.TimeoutError:
                     typer.echo(f"  [{name}] Timeout", err=True)
                 except Exception as exc:
