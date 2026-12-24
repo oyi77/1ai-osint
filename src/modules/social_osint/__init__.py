@@ -32,6 +32,7 @@ class SocialOSINTTool(BaseOSINTTool):
         "twitter": "https://nitter.net/{username}",
         "instagram": "https://www.instagram.com/{username}/",
         "linkedin": "https://www.linkedin.com/in/{username}",
+        "tiktok": "https://www.tiktok.com/@{username}",
     }
 
     def __init__(self, **kwargs: Any):
@@ -61,6 +62,8 @@ class SocialOSINTTool(BaseOSINTTool):
                 self._search_gitlab(query),
                 self._search_reddit(query),
                 self._check_username_availability(query, display_name=target.strip()),
+                self._search_tiktok(query),
+                self._search_instagram(query),
                 return_exceptions=True,
             )
 
@@ -230,4 +233,42 @@ class SocialOSINTTool(BaseOSINTTool):
                     )
         except Exception as exc:
             logger.debug("Username check failed for %s: %s", username, exc)
+        return None
+
+    async def _search_tiktok(self, username: str) -> Finding | None:
+        """Search for TikTok user profile."""
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                await self._rate_limiter.acquire_async(key="social:tiktok")
+                resp = await client.get(f"https://www.tiktok.com/@{username}", headers={"User-Agent": "1ai-osint/0.1.0"})
+                if resp.status_code == 200:
+                    return Finding(
+                        id=self._make_finding_id(),
+                        module=self.name,
+                        title=f"TikTok Profile Found: {username}",
+                        description=f"Public profile reachable at https://www.tiktok.com/@{username}",
+                        severity=Severity.INFO,
+                        raw_data={"type": "tiktok", "username": username},
+                    )
+        except Exception as exc:
+            logger.debug("TikTok search failed for %s: %s", username, exc)
+        return None
+
+    async def _search_instagram(self, username: str) -> Finding | None:
+        """Search for Instagram user profile."""
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                await self._rate_limiter.acquire_async(key="social:instagram")
+                resp = await client.get(f"https://www.instagram.com/{username}/", headers={"User-Agent": "1ai-osint/0.1.0"})
+                if resp.status_code == 200:
+                    return Finding(
+                        id=self._make_finding_id(),
+                        module=self.name,
+                        title=f"Instagram Profile Found: {username}",
+                        description=f"Public profile reachable at https://www.instagram.com/{username}/",
+                        severity=Severity.INFO,
+                        raw_data={"type": "instagram", "username": username},
+                    )
+        except Exception as exc:
+            logger.debug("Instagram search failed for %s: %s", username, exc)
         return None

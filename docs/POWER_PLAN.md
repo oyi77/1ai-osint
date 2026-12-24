@@ -54,14 +54,14 @@ entitas lintas-module (correlation), (3) otomatis memonitor perubahan, dan
 - **Acceptance**: data_leaks mencakup >= 16 sumber, semua terdedup + severity.
 
 ### P1.2 Business / Lead Intel (Google Maps)
-- Port ringkas dari omkarcloud/gosom google-maps-scraper: cari bisnis by
+- [DONE] Port ringkas dari omkarcloud/gosom google-maps-scraper: cari bisnis by
   category/area → name, phone, address, website, reviews.
 - Source baru `business_intel/` → menulis ke entity_intel.db (phone bisnis).
 - **Acceptance**: query "coffee shop Jombang" → daftar bisnis JSON + phone,
   tersimpan di DB.
 
 ### P1.3 Social Platform Intel (TikTok / IG / FB)
-- Port pattern dari HackUnderway (TokIntel, InstaCrawler, meta_scan):
+- [DONE] Port pattern dari HackUnderway (TokIntel, InstaCrawler, meta_scan):
   profile TikTok, partial-email Instagram, Facebook Pages scraper.
 - Semua gated (butuh rate-limit / respek ToS), output → entity_intel.db.
 - **Acceptance**: username → profil TikTok/IG terstruktur bila target publik.
@@ -77,19 +77,19 @@ entitas lintas-module (correlation), (3) otomatis memonitor perubahan, dan
 ## P2 — Automation & Proactive Intel
 
 ### P2.1 Scheduled Deep Scans
-- `scheduler/` (cron/systemd user service): `1ai-osint scan --schedule daily
+- [DONE] `scheduler/` (cron/systemd user service): `1ai-osint scan --schedule daily
   <entity-list>`; simpan history scan di DB; dedup dengan fingerprint.
 - **Acceptance**: daftar entitas di-scan tiap 24h, hasil baru terdeteksi.
 
 ### P2.2 Watchlists + Change Detection
-- Wire `monitoring/` (sudah ada watchlist.py, change_detector.py) ke DB:
-  watchlist entitas; deteksi perubahan (email baru, tag baru, status breach
-  baru); simpan delta.
+- [DONE] Wire `monitoring/` (watchlist.py, change_detector.py) ke EntityIntelDB:
+  watchlist entitas; deteksi perubahan (email baru, tag baru, status breach baru);
+  simpan delta (entity_snapshots table).
 - **Acceptance**: entitas di watchlist → perubahan terekam + laporan delta.
 
 ### P2.3 Alerts (Telegram / webhook)
-- `alerter.py` → kirim alert ke Telegram (bot) / webhook n8n saat perubahan
-  severity MENINGKAT (mis. entitas baru muncul di breach, tag baru di GetContact).
+- [DONE] AlertDispatcher → kirim alert ke Telegram (bot) / webhook n8n saat
+  perubahan severity MENINGKAT (mis. entitas baru muncul di breach, tag baru di GetContact).
 - **Acceptance**: perubahan severity → alert Telegram terkirim (E2E via bot).
 
 ---

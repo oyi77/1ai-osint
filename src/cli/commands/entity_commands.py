@@ -51,11 +51,16 @@ def dossier_cmd(
     format: str = typer.Option("markdown", "--format", "-f", help="Output format: markdown, json"),
     output: str = typer.Option("", "--output", "-o", help="Optional file path to save dossier"),
     db_path: str = typer.Option("", help="Optional path to entity_intel.db"),
+    ai: bool = typer.Option(False, "--ai", help="Enrich executive summary with AI analysis via OmniRoute"),
 ) -> None:
     """Generate a unified intelligence dossier combining all sources and entity links."""
+    import asyncio
+
     db = EntityIntelDB(db_path if db_path else None)
     generator = DossierGenerator(db)
     report = generator.generate(identifier)
+    if ai:
+        report = asyncio.run(generator.enrich_with_ai(report))
 
     if format.lower() == "json":
         content = report.model_dump_json(indent=2)

@@ -17,6 +17,7 @@ from src.core.logging_config import setup_logging as _setup_logging  # noqa: E40
 # Import command modules — triggers @app.command() decorators during import
 # ---------------------------------------------------------------------------
 from .commands import (  # noqa: E402
+    biz_commands,  # noqa: F401
     config_commands,  # noqa: F401
     crypto_commands,  # noqa: F401
     entity_commands,  # noqa: F401

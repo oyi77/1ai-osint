@@ -54,6 +54,7 @@ def scan(
     duration: int = typer.Option(0, help="Duration in seconds for random scan (0 = use iterations)"),
     account_count: int = typer.Option(1, help="Number of accounts to derive per chain"),
     min_balance: float = typer.Option(0.0, help="Minimum balance threshold for random scan hits"),
+    schedule: str = typer.Option("", "--schedule", help="Run as scheduled scan (e.g. 'daily', 'now') across watchlist targets"),
 ) -> None:
     """Run an OSINT scan against a target.
 
@@ -63,6 +64,20 @@ def scan(
     from src.core.config import settings
 
     effective_salt = zkit_salt or settings.zkit_salt
+
+    if schedule:
+        from src.scheduler.runner import ScheduledScanRunner
+
+        sched_runner = ScheduledScanRunner()
+        if target and target != "random":
+            typer.echo(f"Running scheduled scan on single target '{target}'...", err=True)
+            single_res = asyncio.run(sched_runner.run_single_target(target))
+            typer.echo(json.dumps([single_res], indent=2))
+        else:
+            typer.echo("Running scheduled scan on all watchlist targets...", err=True)
+            sched_results = asyncio.run(sched_runner.run_all_scheduled())
+            typer.echo(json.dumps(sched_results, indent=2))
+        return
 
     if output not in OUTPUT_FORMATS:
         typer.echo(
